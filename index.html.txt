@@ -1,0 +1,189 @@
+import { useState, useRef, useEffect, createContext, useContext } from "react";
+import { motion } from "framer-motion";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Shield, Folder, FileText, Lock, User, Music } from "lucide-react";
+
+// ===== 全局音樂系統 =====
+const AudioContext = createContext();
+export function AppAudioProvider({ children }) {
+  const [currentTrack, setCurrentTrack] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const audioRef = useRef(new Audio());
+
+  useEffect(() => {
+    if (currentTrack) {
+      audioRef.current.src = currentTrack;
+      audioRef.current.loop = true;
+      if (isPlaying) audioRef.current.play();
+    }
+  }, [currentTrack, isPlaying]);
+
+  const playTrack = (track) => {
+    setCurrentTrack(track);
+    setIsPlaying(true);
+  };
+
+  const pauseTrack = () => {
+    setIsPlaying(false);
+    audioRef.current.pause();
+  };
+
+  return (
+    <AudioContext.Provider value={{ currentTrack, isPlaying, playTrack, pauseTrack }}>
+      {children}
+      {/* 全局播放器 UI */}
+      <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-black/50 backdrop-blur-md rounded-xl px-4 py-2 flex items-center gap-4 text-slate-200">
+        {currentTrack ? (
+          <>
+            <Music size={16} /> <span>{currentTrack.split('/').pop()}</span>
+            {isPlaying ? (
+              <button onClick={pauseTrack} className="ml-4">暫停</button>
+            ) : (
+              <button onClick={() => setIsPlaying(true)} className="ml-4">播放</button>
+            )}
+          </>
+        ) : (
+          <span>尚未選曲</span>
+        )}
+      </div>
+    </AudioContext.Provider>
+  );
+}
+export const useAudio = () => useContext(AudioContext);
+
+// ===== 系統資料 =====
+const carriages = {
+  '01': { title: '主控車廂｜中樞存護', status: '運行中', updated: '2026-01-08', files: ['索引規則.md', '列車設定.txt'], access: '僅本人' },
+  '02': { title: '文字車廂｜記錄庫', status: '運行中', updated: '2026-01-06', files: ['短篇草稿.md', '世界觀備註.md'], access: '僅本人' },
+  '03': { title: '影像車廂｜封存畫面', status: '封存', updated: '2025-12-20', files: ['illustration_01.png', 'photo_archive.zip'], access: '訪客' },
+  '04': { title: '聲音車廂｜回聲艙', status: '待整理', updated: '2026-01-02', files: ['track1.mp3','track2.mp3'], access: '訪客' },
+};
+
+export default function TrainSystem() {
+  const [currentCarriage, setCurrentCarriage] = useState(null);
+  const [userRole, setUserRole] = useState('訪客');
+  const { playTrack } = useAudio();
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-[#0a0f1f] via-[#0f1733] to-black text-slate-100">
+      {/* 系統抬頭 */}
+      <header className="border-b border-white/10">
+        <div className="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
+          <div className="flex items-center gap-3 text-slate-300">
+            <Shield className="text-indigo-400" />
+            <span className="text-sm">Astral Train Preservation System</span>
+          </div>
+          <span className="text-xs text-slate-400 flex items-center gap-1">
+            <User size={14} /> {userRole}
+          </span>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-6 py-16">
+        {!currentCarriage && (
+          <section>
+            <h1 className="text-3xl font-medium mb-8">列車總覽｜車廂清單</h1>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {Object.entries(carriages).map(([id, c]) => (
+                <Card
+                  key={id}
+                  onClick={() => {
+                    if (c.access === '僅本人' && userRole !== 'ARCHIVIST') {
+                      alert('訪客無權進入此車廂');
+                      return;
+                    }
+                    setCurrentCarriage(id);
+                  }}
+                  className="cursor-pointer rounded-2xl bg-white/5 backdrop-blur border-white/10 hover:bg-white/10 transition"
+                >
+                  <CardContent className="p-6 flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-slate-400">Carriage {id}</p>
+                      <h3 className="text-lg font-medium mt-1">{c.title}</h3>
+                    </div>
+                    <span className="text-xs px-2 py-1 rounded-full border border-white/20 text-slate-300">
+                      {c.status}
+                    </span>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {currentCarriage && (() => {
+          const c = carriages[currentCarriage];
+          const locked = c.status === '封存';
+
+          return (
+            <motion.section initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+              <Button
+                variant="secondary"
+                className="mb-6 bg-white/10 rounded-2xl"
+                onClick={() => setCurrentCarriage(null)}
+              >
+                返回列車總覽
+              </Button>
+
+              <Card className="rounded-2xl bg-white/5 backdrop-blur border-white/10 shadow-xl">
+                <CardContent className="p-10">
+                  {/* 系統資訊 */}
+                  <div className="mb-6 text-sm text-slate-400 flex flex-wrap gap-4">
+                    <span>Carriage {currentCarriage}</span>
+                    <span>狀態：{c.status}</span>
+                    <span>最後更新：{c.updated}</span>
+                    <span>存取權限：{c.access}</span>
+                  </div>
+
+                  <h2 className="text-2xl font-medium">{c.title}</h2>
+
+                  {/* 狀態提示 */}
+                  {locked && (
+                    <div className="mt-4 flex items-center gap-2 text-sm text-sky-300">
+                      <Lock size={16} />
+                      系統提示：此車廂已封存，禁止修改。
+                    </div>
+                  )}
+
+                  {c.status === '待整理' && (
+                    <div className="mt-4 text-sm text-slate-300">
+                      系統提示：此車廂尚未完成整理。
+                    </div>
+                  )}
+
+                  {c.access === '僅本人' && userRole !== 'ARCHIVIST' && (
+                    <div className="mt-4 text-sm text-red-400">
+                      訪客無權查看內容。
+                    </div>
+                  )}
+
+                  {/* 內容索引及音樂播放 */}
+                  {!(c.access === '僅本人' && userRole !== 'ARCHIVIST') && (
+                    <div className="mt-10">
+                      <h3 className="text-sm text-slate-400 mb-3">內容索引</h3>
+                      {c.files.length > 0 ? (
+                        <ul className="space-y-2">
+                          {c.files.map((f, i) => (
+                            <li key={i} className="flex items-center gap-2 text-slate-300">
+                              <Folder size={16} /> {f}
+                              {f.endsWith('.mp3') && (
+                                <button onClick={() => playTrack(f)} className="ml-2 text-xs text-indigo-300">播放</button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-sm text-slate-500">（此車廂暫無內容）</p>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.section>
+          );
+        })()}
+      </main>
+    </div>
+  );
+}
